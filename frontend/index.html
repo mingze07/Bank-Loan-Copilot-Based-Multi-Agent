@@ -1,0 +1,754 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bank Loan Copilot</title>
+  <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #eef3f8;
+      --panel: #ffffff;
+      --line: #d8e1ea;
+      --text: #182433;
+      --muted: #657386;
+      --primary: #1265a8;
+      --primary-dark: #0b4f87;
+      --accent: #0f9f8f;
+      --danger: #b42318;
+      --warning: #b76e00;
+      --shadow: 0 12px 32px rgba(24, 36, 51, 0.12);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    button,
+    input,
+    textarea {
+      font: inherit;
+    }
+
+    button {
+      border: 0;
+      cursor: pointer;
+    }
+
+    .app-shell {
+      min-height: 100vh;
+      display: grid;
+      grid-template-columns: 300px minmax(0, 1fr);
+    }
+
+    .sidebar {
+      background: #102338;
+      color: #f7fbff;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-mark {
+      width: 40px;
+      height: 40px;
+      border-radius: 8px;
+      display: grid;
+      place-items: center;
+      background: #e7f5ff;
+      color: #0b4f87;
+      font-weight: 800;
+    }
+
+    .brand-title {
+      font-size: 16px;
+      font-weight: 700;
+      line-height: 1.25;
+    }
+
+    .brand-subtitle {
+      color: #a9bacb;
+      font-size: 12px;
+      margin-top: 3px;
+    }
+
+    .side-section {
+      border-top: 1px solid rgba(255, 255, 255, 0.12);
+      padding-top: 18px;
+    }
+
+    .side-label {
+      color: #a9bacb;
+      font-size: 12px;
+      margin-bottom: 8px;
+    }
+
+    .side-value {
+      min-height: 22px;
+      font-size: 13px;
+      word-break: break-word;
+      color: #f7fbff;
+    }
+
+    .api-input {
+      width: 100%;
+      height: 38px;
+      border-radius: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(255, 255, 255, 0.08);
+      color: #ffffff;
+      padding: 0 10px;
+      outline: none;
+    }
+
+    .api-input::placeholder {
+      color: #91a5b8;
+    }
+
+    .clear-button {
+      width: 100%;
+      height: 38px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.1);
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+    }
+
+    .main {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+    }
+
+    .topbar {
+      height: 72px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--line);
+      padding: 0 28px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .page-title {
+      font-size: 18px;
+      font-weight: 700;
+    }
+
+    .status-pill {
+      min-width: 88px;
+      height: 30px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 12px;
+      font-size: 12px;
+      font-weight: 700;
+      background: #eef6ff;
+      color: var(--primary);
+      border: 1px solid #cfe6fb;
+    }
+
+    .status-pill.completed {
+      background: #eaf8f3;
+      color: #08775f;
+      border-color: #c3ebdf;
+    }
+
+    .status-pill.manual_review,
+    .status-pill.pending,
+    .status-pill.submitted {
+      background: #fff7e8;
+      color: var(--warning);
+      border-color: #f3ddb5;
+    }
+
+    .status-pill.failed,
+    .status-pill.cancelled,
+    .status-pill.error {
+      background: #fff0ee;
+      color: var(--danger);
+      border-color: #ffd2cc;
+    }
+
+    .messages {
+      flex: 1;
+      overflow: auto;
+      padding: 24px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .message-row {
+      display: flex;
+      align-items: flex-end;
+      gap: 10px;
+    }
+
+    .message-row.user {
+      justify-content: flex-end;
+    }
+
+    .avatar {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      display: grid;
+      place-items: center;
+      font-size: 13px;
+      font-weight: 800;
+      flex: 0 0 auto;
+      background: #dcebf8;
+      color: var(--primary-dark);
+    }
+
+    .message-row.user .avatar {
+      background: #dff4ef;
+      color: #08775f;
+    }
+
+    .bubble {
+      max-width: min(680px, 78%);
+      border-radius: 8px;
+      padding: 12px 14px;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      box-shadow: 0 6px 18px rgba(24, 36, 51, 0.06);
+      line-height: 1.6;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    .message-row.user .bubble {
+      background: #1265a8;
+      color: #ffffff;
+      border-color: #1265a8;
+    }
+
+    .meta-line {
+      margin-top: 8px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .tag {
+      min-height: 22px;
+      border-radius: 999px;
+      padding: 3px 8px;
+      background: #f1f5f9;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .agent-progress {
+      margin-bottom: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .agent-step {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 20px;
+    }
+
+    .agent-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      background: #95a6b8;
+      flex: 0 0 auto;
+    }
+
+    .agent-step.running .agent-dot {
+      background: var(--warning);
+    }
+
+    .agent-step.done .agent-dot {
+      background: var(--accent);
+    }
+
+    .agent-text {
+      overflow-wrap: anywhere;
+    }
+
+    .composer {
+      background: var(--panel);
+      border-top: 1px solid var(--line);
+      padding: 16px 28px 20px;
+    }
+
+    .quick-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .quick-button {
+      height: 32px;
+      border-radius: 6px;
+      padding: 0 10px;
+      background: #eef6ff;
+      color: var(--primary-dark);
+      border: 1px solid #cfe6fb;
+      font-size: 12px;
+    }
+
+    .input-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 96px;
+      gap: 10px;
+      align-items: end;
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 52px;
+      max-height: 140px;
+      resize: vertical;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 12px;
+      outline: none;
+      color: var(--text);
+      background: #ffffff;
+    }
+
+    textarea:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(18, 101, 168, 0.12);
+    }
+
+    .send-button {
+      height: 52px;
+      border-radius: 8px;
+      color: #ffffff;
+      background: var(--primary);
+      font-weight: 700;
+    }
+
+    .send-button:disabled {
+      cursor: not-allowed;
+      background: #95a6b8;
+    }
+
+    .empty-state {
+      margin: auto;
+      width: min(620px, 100%);
+      background: #ffffff;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 24px;
+      box-shadow: var(--shadow);
+    }
+
+    .empty-title {
+      font-size: 18px;
+      font-weight: 800;
+      margin-bottom: 8px;
+    }
+
+    .empty-text {
+      color: var(--muted);
+      line-height: 1.6;
+    }
+
+    @media (max-width: 860px) {
+      .app-shell {
+        grid-template-columns: 1fr;
+      }
+
+      .sidebar {
+        display: none;
+      }
+
+      .topbar {
+        padding: 0 16px;
+      }
+
+      .messages {
+        padding: 18px 16px;
+      }
+
+      .bubble {
+        max-width: 86%;
+      }
+
+      .composer {
+        padding: 14px 16px 16px;
+      }
+
+      .input-row {
+        grid-template-columns: 1fr;
+      }
+
+      .send-button {
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark">BL</div>
+        <div>
+          <div class="brand-title">Bank Loan Copilot</div>
+          <div class="brand-subtitle">Multi-Agent Credit Desk</div>
+        </div>
+      </div>
+
+      <div class="side-section">
+        <div class="side-label">会话</div>
+        <div class="side-value">{{ sessionId || "未建立" }}</div>
+      </div>
+
+      <div class="side-section">
+        <div class="side-label">任务</div>
+        <div class="side-value">{{ taskId || "暂无" }}</div>
+      </div>
+
+      <div class="side-section">
+        <div class="side-label">状态</div>
+        <div class="side-value">{{ statusText }}</div>
+      </div>
+
+      <div class="side-section">
+        <div class="side-label">API Key</div>
+        <input class="api-input" v-model="apiKey" type="password" autocomplete="off" placeholder="X-API-Key">
+      </div>
+
+      <div class="side-section">
+        <button class="clear-button" type="button" @click="resetSession">清空会话</button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div>
+          <div class="page-title">贷款产品智能推荐助手</div>
+        </div>
+        <div class="status-pill" :class="statusClass">{{ statusText }}</div>
+      </header>
+
+      <section ref="messagePanel" class="messages">
+        <div v-if="messages.length === 0" class="empty-state">
+          <div class="empty-title">Bank Loan Copilot</div>
+          <div class="empty-text">输入贷款申请、补充材料或查询审批进度。</div>
+        </div>
+
+        <div v-for="message in messages" :key="message.id" class="message-row" :class="message.role">
+          <div v-if="message.role !== 'user'" class="avatar">AI</div>
+          <div class="bubble">
+            <div v-if="message.progress && message.progress.length" class="agent-progress">
+              <div v-for="step in message.progress" :key="step.id" class="agent-step" :class="step.status">
+                <span class="agent-dot"></span>
+                <span class="agent-text">{{ step.message }}</span>
+              </div>
+            </div>
+            <div>{{ message.content }}</div>
+            <div v-if="message.meta" class="meta-line">
+              <span v-if="message.meta.status" class="tag">状态：{{ message.meta.status }}</span>
+              <span v-if="message.meta.task_id" class="tag">任务：{{ message.meta.task_id }}</span>
+            </div>
+          </div>
+          <div v-if="message.role === 'user'" class="avatar">我</div>
+        </div>
+      </section>
+
+      <footer class="composer">
+        <div class="quick-actions">
+          <button class="quick-button" type="button" @click="useExample('我要申请经营贷，客户编号CUST1，姓名张三，金额5万，信用分720')">经营贷申请</button>
+          <button class="quick-button" type="button" @click="useExample('查看当前审批状态')">查看状态</button>
+          <button class="quick-button" type="button" @click="useExample('查询审批结果')">查询结果</button>
+        </div>
+        <form class="input-row" @submit.prevent="sendMessage">
+          <textarea
+            v-model.trim="draft"
+            :disabled="loading"
+            placeholder="输入消息"
+            @keydown.enter.exact.prevent="sendMessage"
+          ></textarea>
+          <button class="send-button" type="submit" :disabled="loading || !draft">
+            {{ loading ? "发送中" : "发送" }}
+          </button>
+        </form>
+      </footer>
+    </main>
+  </div>
+
+  <script>
+    const { createApp, nextTick } = Vue;
+
+    createApp({
+      data() {
+        return {
+          apiKey: localStorage.getItem("blc_api_key") || "",
+          sessionId: localStorage.getItem("blc_session_id") || "",
+          userId: localStorage.getItem("blc_user_id") || "demo-user",
+          taskId: localStorage.getItem("blc_task_id") || "",
+          status: localStorage.getItem("blc_status") || "idle",
+          draft: "",
+          loading: false,
+          messages: JSON.parse(localStorage.getItem("blc_messages") || "[]"),
+        };
+      },
+      computed: {
+        statusText() {
+          const mapping = {
+            idle: "待输入",
+            collecting: "收集中",
+            submitted: "已提交",
+            pending: "待补充",
+            completed: "已完成",
+            manual_review: "人工复核",
+            failed: "已拒绝",
+            cancelled: "已取消",
+            error: "异常",
+          };
+          return mapping[this.status] || this.status || "待输入";
+        },
+        statusClass() {
+          return this.status || "idle";
+        },
+      },
+      watch: {
+        apiKey(value) {
+          localStorage.setItem("blc_api_key", value);
+        },
+        sessionId(value) {
+          if (value) localStorage.setItem("blc_session_id", value);
+          else localStorage.removeItem("blc_session_id");
+        },
+        taskId(value) {
+          if (value) localStorage.setItem("blc_task_id", value);
+          else localStorage.removeItem("blc_task_id");
+        },
+        status(value) {
+          localStorage.setItem("blc_status", value || "idle");
+        },
+        messages: {
+          deep: true,
+          handler(value) {
+            if (this.loading) return;
+            localStorage.setItem("blc_messages", JSON.stringify(value));
+          },
+        },
+      },
+      mounted() {
+        this.scrollToBottom();
+      },
+      methods: {
+        useExample(text) {
+          this.draft = text;
+        },
+        resetSession() {
+          this.sessionId = "";
+          this.taskId = "";
+          this.status = "idle";
+          this.messages = [];
+          localStorage.removeItem("blc_session_id");
+          localStorage.removeItem("blc_task_id");
+          localStorage.removeItem("blc_messages");
+        },
+        async sendMessage() {
+          if (!this.draft || this.loading) return;
+          const content = this.draft;
+          this.draft = "";
+          this.pushMessage("user", content);
+          const assistantMessage = this.pushMessage("assistant", "正在思考...");
+          this.loading = true;
+
+          try {
+            const headers = { "Content-Type": "application/json" };
+            if (this.apiKey) headers["X-API-Key"] = this.apiKey;
+
+            const response =  await fetch("/api/v1/supervisor/chat/stream", {
+              method: "POST",
+              headers,
+              body: JSON.stringify({
+                user_id: this.userId,
+                message: content,
+                session_id: this.sessionId || null,
+              }),
+            });
+
+            if (!response.ok) {
+              const data = await response.json().catch(() => ({}));
+              const error = data.error || {};
+              throw new Error(error.message || data.detail || "请求失败");
+            }
+
+            assistantMessage.content = "";
+            await this.consumeSse(response, assistantMessage);
+          } catch (error) {
+            this.status = "error";
+            this.updateMessage(assistantMessage.id, { content: error.message || "请求失败。" });
+          } finally {
+            this.loading = false;
+            localStorage.setItem("blc_messages", JSON.stringify(this.messages));
+            this.scrollToBottom();
+          }
+        },
+        async consumeSse(response, assistantMessage) {
+          const reader = response.body.getReader();
+          const decoder = new TextDecoder("utf-8");
+          let buffer = "";
+
+          while (true) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            buffer += decoder.decode(value, { stream: true });
+            const events = buffer.split("\n\n");
+            buffer = events.pop() || "";
+            for (const rawEvent of events) {
+              await this.applySseEvent(rawEvent, assistantMessage);
+            }
+            this.scrollToBottom();
+          }
+          if (buffer) await this.applySseEvent(buffer, assistantMessage);
+          const current = this.messages.find((message) => message.id === assistantMessage.id);
+          if (!current || !current.content) {
+            const fallbackMessage = this.status === "error"
+              ? "服务处理异常，请稍后重试。"
+              : "已处理。";
+            this.updateMessage(assistantMessage.id, { content: fallbackMessage });
+          }
+        },
+        async applySseEvent(rawEvent, assistantMessage) {
+          const lines = rawEvent.split("\n");
+          let event = "message";
+          let dataText = "";
+          for (const line of lines) {
+            if (line.startsWith("event:")) event = line.slice(6).trim();
+            if (line.startsWith("data:")) dataText += line.slice(5).trim();
+          }
+          if (!dataText) return;
+          const data = JSON.parse(dataText);
+          if (event === "agent_started" || event === "tool_called" || event === "agent_finished") {
+            this.appendAgentProgress(assistantMessage.id, event, data);
+            await nextTick();
+            this.scrollToBottom();
+            await new Promise((resolve) => requestAnimationFrame(resolve));
+            return;
+          }
+          if (event === "thinking") {
+            this.updateMessage(assistantMessage.id, { content: data.message || "正在思考..." });
+            await nextTick();
+            this.scrollToBottom();
+            await new Promise((resolve) => requestAnimationFrame(resolve));
+          }
+          if (event === "message_delta") {
+            const current = this.messages.find((message) => message.id === assistantMessage.id) || assistantMessage;
+            let content = current.content || "";
+            if (
+              content === "正在思考..." ||
+              content === "正在识别意图。" ||
+              content === "正在整理回答。"
+            ) {
+              content = "";
+            }
+            this.updateMessage(assistantMessage.id, { content: content + (data.content || "") });
+            await nextTick();
+            this.scrollToBottom();
+            await new Promise((resolve) => requestAnimationFrame(resolve));
+          }
+          if (event === "metadata") {
+            this.sessionId = data.session_id || this.sessionId;
+            this.taskId = data.task_id || this.taskId;
+            this.status = data.status || this.status || "idle";
+            this.updateMessage(assistantMessage.id, {
+              meta: {
+              status: data.status,
+              task_id: data.task_id,
+              },
+            });
+          }
+          if (event === "done") {
+            this.status = data.status || this.status || "idle";
+          }
+          if (event === "error") {
+            this.status = "error";
+            this.updateMessage(assistantMessage.id, {
+              content: data.message || "服务处理异常，请稍后重试。",
+              meta: { error: true, message: data.message || "服务处理异常，请稍后重试。" },
+            });
+          }
+        },
+        pushMessage(role, content, meta) {
+          const message = {
+            id: `${Date.now()}-${Math.random().toString(16).slice(2)}`,
+            role,
+            content,
+            meta,
+            progress: [],
+          };
+          this.messages.push(message);
+          this.scrollToBottom();
+          return message;
+        },
+        updateMessage(id, patch) {
+          this.messages = this.messages.map((message) => (
+            message.id === id ? { ...message, ...patch } : message
+          ));
+        },
+        appendAgentProgress(id, event, data) {
+          const status = event === "agent_finished" ? "done" : "running";
+          const progressItem = {
+            id: `${Date.now()}-${Math.random().toString(16).slice(2)}`,
+            agent: data.agent,
+            event,
+            status,
+            message: data.message || data.agent || "Agent 处理中",
+          };
+          this.messages = this.messages.map((message) => {
+            if (message.id !== id) return message;
+            const previous = message.progress || [];
+            const updated = event === "agent_finished"
+              ? previous.map((item) => (
+                  item.agent === data.agent && item.status === "running"
+                    ? { ...item, status: "done" }
+                    : item
+                ))
+              : previous;
+            return { ...message, progress: [...updated, progressItem] };
+          });
+        },
+        scrollToBottom() {
+          nextTick(() => {
+            const panel = this.$refs.messagePanel;
+            if (panel) panel.scrollTop = panel.scrollHeight;
+          });
+        },
+      },
+    }).mount("#app");
+  </script>
+</body>
+</html>

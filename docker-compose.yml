@@ -1,0 +1,70 @@
+services:
+  api:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      APP_ENV: production
+      API_PREFIX: /api/v1
+      REDIS_URL: redis://redis:6379/0
+      AUTH_ENABLED: "true"
+      API_KEY: ${API_KEY:?API_KEY is required}
+      AUDIT_LOG_PATH: /app/logs/audit.log
+      TOOL_PROVIDER: ${TOOL_PROVIDER:-mock}
+      TOOL_PROVIDER_BASE_URL: ${TOOL_PROVIDER_BASE_URL:-}
+      TOOL_PROVIDER_TIMEOUT_SECONDS: ${TOOL_PROVIDER_TIMEOUT_SECONDS:-5}
+      TOOL_PROVIDER_RETRIES: ${TOOL_PROVIDER_RETRIES:-2}
+      AGENT_ENGINE: ${AGENT_ENGINE:-langgraph}
+      LLM_API_PROVIDER: ${LLM_API_PROVIDER:-openai}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_API_MODEL: ${LLM_API_MODEL:-gpt-4o-mini}
+    volumes:
+      - ./logs:/app/logs
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2).read()"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  worker:
+    build: .
+    command: ["celery", "-A", "bank_loan_copilot_python.supervisor_app.workers.celery_worker.celery_app", "worker", "--loglevel=INFO", "--concurrency=2"]
+    environment:
+      APP_ENV: production
+      API_PREFIX: /api/v1
+      REDIS_URL: redis://redis:6379/0
+      AUTH_ENABLED: "true"
+      API_KEY: ${API_KEY:?API_KEY is required}
+      AUDIT_LOG_PATH: /app/logs/audit.log
+      TOOL_PROVIDER: ${TOOL_PROVIDER:-mock}
+      TOOL_PROVIDER_BASE_URL: ${TOOL_PROVIDER_BASE_URL:-}
+      TOOL_PROVIDER_TIMEOUT_SECONDS: ${TOOL_PROVIDER_TIMEOUT_SECONDS:-5}
+      TOOL_PROVIDER_RETRIES: ${TOOL_PROVIDER_RETRIES:-2}
+      AGENT_ENGINE: ${AGENT_ENGINE:-langgraph}
+      LLM_API_PROVIDER: ${LLM_API_PROVIDER:-openai}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_API_MODEL: ${LLM_API_MODEL:-gpt-4o-mini}
+      PROMETHEUS_PORT: 9101
+    volumes:
+      - ./logs:/app/logs
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+volumes:
+  redis-data:
